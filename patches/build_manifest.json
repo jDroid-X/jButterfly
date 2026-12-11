@@ -1,0 +1,26 @@
+{
+  "latest_code": 9,
+  "latest_version": "1.0.0",
+  "builds": [
+    {
+      "build_code": 9,
+      "commit": "1ccbda9",
+      "timestamp": "2026-12-11 09:36:09"
+    },
+    {
+      "build_code": 7,
+      "commit": "2260645",
+      "timestamp": "2026-12-11 09:13:20"
+    },
+    {
+      "build_code": 2,
+      "commit": "42f1031",
+      "timestamp": "2026-12-08 17:17:33"
+    },
+    {
+      "build_code": 1,
+      "commit": "86ef322",
+      "timestamp": "2026-12-05 23:38:49"
+    }
+  ]
+}
