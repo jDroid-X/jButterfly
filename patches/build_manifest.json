@@ -4,8 +4,8 @@
   "builds": [
     {
       "build_code": 9,
-      "commit": "5ed8358",
-      "timestamp": "2026-12-12 09:21:51"
+      "commit": "6981d07",
+      "timestamp": "2026-12-12 09:22:42"
     },
     {
       "build_code": 7,
@@ -16,11 +16,6 @@
       "build_code": 2,
       "commit": "42f1031",
       "timestamp": "2026-12-08 17:17:33"
-    },
-    {
-      "build_code": 1,
-      "commit": "86ef322",
-      "timestamp": "2026-12-05 23:38:49"
     }
   ]
 }
