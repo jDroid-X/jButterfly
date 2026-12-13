@@ -3,6 +3,11 @@
   "latest_version": "1.0.0",
   "builds": [
     {
+      "build_code": 15,
+      "commit": "e90c1ba",
+      "timestamp": "2026-12-13 16:42:33"
+    },
+    {
       "build_code": 13,
       "commit": "301dd28",
       "timestamp": "2026-12-13 16:41:18"
