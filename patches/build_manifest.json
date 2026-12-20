@@ -3,24 +3,9 @@
   "latest_version": "1.0.0",
   "builds": [
     {
-      "build_code": 15,
-      "commit": "e90c1ba",
-      "timestamp": "2026-12-13 16:42:33"
-    },
-    {
-      "build_code": 13,
-      "commit": "301dd28",
-      "timestamp": "2026-12-13 16:41:18"
-    },
-    {
-      "build_code": 10,
-      "commit": "b7b45cb",
-      "timestamp": "2026-12-13 13:20:31"
-    },
-    {
-      "build_code": 9,
-      "commit": "6981d07",
-      "timestamp": "2026-12-12 09:22:42"
+      "build_code": 1,
+      "commit": "a663831",
+      "timestamp": "2026-12-13 16:44:26"
     }
   ]
 }
