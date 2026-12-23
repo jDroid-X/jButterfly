@@ -1,0 +1,25 @@
+{
+  "name": "jButterFly — MultiOS Companion",
+  "short_name": "jButterFly",
+  "description": "Real-time Circle & Butterfly Rendezvous Tracker (iOS & Cross-Platform PWA)",
+  "start_url": "./pwa.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0284c7",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "./assets/butterfly.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/butterfly.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

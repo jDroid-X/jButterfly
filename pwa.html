@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="jButterFly" />
+  <link rel="apple-touch-icon" href="./assets/butterfly.png" />
+  <link rel="icon" type="image/png" href="./assets/butterfly.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>jButterFly — MultiOS Companion</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --success: #16a34a;
+      --warn: #d97706;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+      gap: 10px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .brand h1 { font-size: 1rem; font-weight: 700; line-height: 1.2; }
+    .brand span { font-size: 0.75rem; color: var(--muted); }
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .status-pill.live { background: #dcfce7; color: #15803d; }
+    .install-banner {
+      display: none;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: #1e3a8a;
+    }
+    .install-banner.visible { display: block; }
+    .install-banner strong { display: block; margin-bottom: 4px; font-size: 0.9rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    #map {
+      width: 100%;
+      height: 240px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #e2e8f0;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .metric label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .metric span {
+      font-size: 0.88rem;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+      text-align: center;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn.secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .btn.whatsapp { background: #16a34a; }
+    .field-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .input {
+      flex: 1;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .note {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/butterfly.png" alt="jButterFly" />
+        <div>
+          <h1>jButterFly</h1>
+          <span id="osLabel">MultiOS Companion</span>
+        </div>
+      </div>
+      <span id="gpsStatusPill" class="status-pill">GPS Idle</span>
+    </header>
+
+    <section id="iosInstallBanner" class="install-banner">
+      <strong>Install jButterFly on your iPhone / iPad</strong>
+      1. Tap the <b>Share</b> icon (square with arrow) in Safari.<br />
+      2. Scroll down and tap <b>Add to Home Screen</b>.<br />
+      3. Open <b>jButterFly</b> from your Home Screen like a native app.
+    </section>
+
+    <section class="card">
+      <div id="map"></div>
+      <div class="metrics-grid">
+        <div class="metric"><label>Latitude</label><span id="latVal">--</span></div>
+        <div class="metric"><label>Longitude</label><span id="lngVal">--</span></div>
+        <div class="metric"><label>Accuracy</label><span id="accVal">--</span></div>
+        <div class="metric"><label>Updated</label><span id="timeVal">--</span></div>
+      </div>
+      <div class="controls-row">
+        <button id="btnToggleGps" class="btn" type="button">Start Live GPS</button>
+        <button id="btnShareWa" class="btn whatsapp" type="button">Share on WhatsApp</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="deviceIdInput" style="font-size:0.78rem;font-weight:700;color:var(--muted);">DEVICE / DESK ID</label>
+      <div class="field-row">
+        <input id="deviceIdInput" class="input" type="text" placeholder="e.g. IPHONE_01" />
+        <button id="btnSaveId" class="btn secondary" type="button" style="flex:0 0 auto;">Save</button>
+      </div>
+      <p class="note" id="syncNote">
+        iOS PWA mode runs in active/foreground Safari or Home Screen app. For 24/7 background GPS, use the Android APK.
+      </p>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      /**
+       * OOPS MVC MultiOS Companion PWA
+       */
+      class PwaModel {
+        constructor() {
+          const params = new URLSearchParams(window.location.search);
+          const paramDev = params.get("device") || params.get("desk");
+          this.deviceId = paramDev || localStorage.getItem("jbf_device_id") || "IOS-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+          localStorage.setItem("jbf_device_id", this.deviceId);
+          this.lat = null;
+          this.lng = null;
+          this.accuracy = null;
+          this.timestamp = null;
+          this.watchId = null;
+        }
+        setDeviceId(id) {
+          this.deviceId = (id || "").trim() || this.deviceId;
+          localStorage.setItem("jbf_device_id", this.deviceId);
+        }
+        updateFix(coords, ts) {
+          this.lat = coords.latitude;
+          this.lng = coords.longitude;
+          this.accuracy = Math.round(coords.accuracy || 0);
+          this.timestamp = new Date(ts || Date.now()).toLocaleTimeString();
+        }
+      }
+
+      class PwaView {
+        constructor() {
+          this.map = L.map("map", { zoomControl: true }).setView([18.5788, 73.8887], 13);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: "&copy; OpenStreetMap"
+          }).addTo(this.map);
+          this.marker = null;
+          this.circle = null;
+        }
+        renderFix(model) {
+          document.getElementById("latVal").textContent = model.lat.toFixed(6);
+          document.getElementById("lngVal").textContent = model.lng.toFixed(6);
+          document.getElementById("accVal").textContent = model.accuracy + " m";
+          document.getElementById("timeVal").textContent = model.timestamp;
+          const pos = [model.lat, model.lng];
+          if (!this.marker) {
+            this.marker = L.marker(pos).addTo(this.map);
+            this.circle = L.circle(pos, { radius: model.accuracy, color: "#0284c7", fillOpacity: 0.12 }).addTo(this.map);
+            this.map.setView(pos, 16);
+          } else {
+            this.marker.setLatLng(pos);
+            this.circle.setLatLng(pos).setRadius(model.accuracy);
+            this.map.panTo(pos);
+          }
+        }
+        setGpsState(active, text) {
+          const pill = document.getElementById("gpsStatusPill");
+          const btn = document.getElementById("btnToggleGps");
+          pill.textContent = text;
+          pill.className = active ? "status-pill live" : "status-pill";
+          btn.textContent = active ? "Stop GPS" : "Start Live GPS";
+        }
+      }
+
+      class PwaController {
+        constructor(model, view) {
+          this.model = model;
+          this.view = view;
+          this.init();
+        }
+        init() {
+          const ua = navigator.userAgent || "";
+          const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+          const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+          document.getElementById("osLabel").textContent = isIOS ? (isStandalone ? "iOS App Mode" : "iOS Safari") : "MultiOS Web App";
+          if (isIOS && !isStandalone) {
+            document.getElementById("iosInstallBanner").classList.add("visible");
+          }
+
+          const devInput = document.getElementById("deviceIdInput");
+          devInput.value = this.model.deviceId;
+          document.getElementById("btnSaveId").addEventListener("click", () => {
+            this.model.setDeviceId(devInput.value);
+            document.getElementById("syncNote").textContent = "Saved Device ID: " + this.model.deviceId;
+          });
+
+          document.getElementById("btnToggleGps").addEventListener("click", () => this.toggleGps());
+          document.getElementById("btnShareWa").addEventListener("click", () => this.shareOnWhatsApp());
+
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("./sw.js").catch(() => {});
+          }
+        }
+        toggleGps() {
+          if (!navigator.geolocation) {
+            this.view.setGpsState(false, "No GPS");
+            return;
+          }
+          if (this.model.watchId !== null) {
+            navigator.geolocation.clearWatch(this.model.watchId);
+            this.model.watchId = null;
+            this.view.setGpsState(false, "GPS Paused");
+            return;
+          }
+          this.view.setGpsState(true, "Locating...");
+          this.model.watchId = navigator.geolocation.watchPosition(
+            (pos) => {
+              this.model.updateFix(pos.coords, pos.timestamp);
+              this.view.renderFix(this.model);
+              this.view.setGpsState(true, "GPS Live");
+            },
+            (err) => {
+              this.view.setGpsState(false, "GPS Denied");
+              document.getElementById("syncNote").textContent = "Location error: " + err.message;
+            },
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+          );
+        }
+        shareOnWhatsApp() {
+          if (this.model.lat === null) {
+            document.getElementById("syncNote").textContent = "Tap 'Start Live GPS' first to get your coordinates.";
+            return;
+          }
+          const mapsUrl = `https://maps.google.com/?q=${this.model.lat},${this.model.lng}`;
+          const msg = `🦋 jButterFly Check-In (${this.model.deviceId})\n📍 ${this.model.lat.toFixed(6)}, ${this.model.lng.toFixed(6)} (±${this.model.accuracy}m)\n🗺️ ${mapsUrl}`;
+          window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(msg), "_blank");
+        }
+      }
+
+      new PwaController(new PwaModel(), new PwaView());
+    })();
+  </script>
+</body>
+</html>
