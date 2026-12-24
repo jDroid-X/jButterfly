@@ -173,8 +173,8 @@
       <div class="brand">
         <img src="./assets/butterfly.png" alt="jButterFly" />
         <div>
-          <h1>jButterFly</h1>
-          <span id="osLabel">MultiOS Companion</span>
+          <h1>jButterFly <small style="font-size:0.7rem;color:var(--muted);font-weight:600;">v1.0.0 (b44)</small></h1>
+          <span id="osLabel">jDroid-X MultiOS Companion</span>
         </div>
       </div>
       <span id="gpsStatusPill" class="status-pill">GPS Idle</span>
@@ -194,10 +194,14 @@
         <div class="metric"><label>Longitude</label><span id="lngVal">--</span></div>
         <div class="metric"><label>Accuracy</label><span id="accVal">--</span></div>
         <div class="metric"><label>Updated</label><span id="timeVal">--</span></div>
+        <div class="metric"><label>Geohash (p=7)</label><span id="geohashVal">--</span></div>
+        <div class="metric"><label>Trail Distance</label><span id="distVal">0 m</span></div>
       </div>
       <div class="controls-row">
         <button id="btnToggleGps" class="btn" type="button">Start Live GPS</button>
         <button id="btnShareWa" class="btn whatsapp" type="button">Share on WhatsApp</button>
+        <button id="btnCopyCoords" class="btn secondary" type="button">Copy Coords</button>
+        <button id="btnExportCsv" class="btn secondary" type="button">Export Track CSV</button>
       </div>
     </section>
 
@@ -217,8 +221,36 @@
   <script>
     (function () {
       /**
-       * OOPS MVC MultiOS Companion PWA
+       * OOPS MVC MultiOS Companion PWA v1.0.0 (Build 44)
+       * Includes pure JS port of SpatialMathUtil.kt + data_processor.py (Haversine, Geohash, GPS Jitter Filter)
        */
+      class PwaSpatialMath {
+        static EARTH_RADIUS_METERS = 6371000.0;
+        static BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
+        static distanceMeters(lat1, lon1, lat2, lon2) {
+          const toRad = d => (d * Math.PI) / 180.0;
+          const dLat = toRad(lat2 - lat1);
+          const dLon = toRad(lon2 - lon1);
+          const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+          return this.EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+        }
+        static encodeGeohash(lat, lon, precision = 7) {
+          let latR = [-90, 90], lonR = [-180, 180], bits = [16, 8, 4, 2, 1], bit = 0, ch = 0, even = true, out = "";
+          while (out.length < precision) {
+            if (even) {
+              const mid = (lonR[0] + lonR[1]) / 2;
+              if (lon > mid) { ch |= bits[bit]; lonR[0] = mid; } else { lonR[1] = mid; }
+            } else {
+              const mid = (latR[0] + latR[1]) / 2;
+              if (lat > mid) { ch |= bits[bit]; latR[0] = mid; } else { latR[1] = mid; }
+            }
+            even = !even;
+            if (bit < 4) bit++; else { out += this.BASE32[ch]; bit = 0; ch = 0; }
+          }
+          return out;
+        }
+      }
+
       class PwaModel {
         constructor() {
           const params = new URLSearchParams(window.location.search);
@@ -229,6 +261,9 @@
           this.lng = null;
           this.accuracy = null;
           this.timestamp = null;
+          this.geohash = "--";
+          this.totalMeters = 0;
+          this.track = [];
           this.watchId = null;
         }
         setDeviceId(id) {
@@ -236,28 +271,56 @@
           localStorage.setItem("jbf_device_id", this.deviceId);
         }
         updateFix(coords, ts) {
+          const nowTs = ts || Date.now();
           this.lat = coords.latitude;
           this.lng = coords.longitude;
           this.accuracy = Math.round(coords.accuracy || 0);
-          this.timestamp = new Date(ts || Date.now()).toLocaleTimeString();
+          this.timestamp = new Date(nowTs).toLocaleTimeString();
+          this.geohash = PwaSpatialMath.encodeGeohash(this.lat, this.lng, 7);
+          const last = this.track[this.track.length - 1];
+          if (!last || PwaSpatialMath.distanceMeters(last.lat, last.lng, this.lat, this.lng) > 5.0) {
+            if (last) this.totalMeters += PwaSpatialMath.distanceMeters(last.lat, last.lng, this.lat, this.lng);
+            this.track.push({ lat: this.lat, lng: this.lng, acc: this.accuracy, ts: new Date(nowTs).toISOString(), geohash: this.geohash });
+          }
+        }
+        toCsv() {
+          const rows = ["Timestamp,Latitude,Longitude,AccuracyMeters,Geohash,DeviceId"];
+          for (const p of this.track) {
+            rows.push([p.ts, p.lat.toFixed(6), p.lng.toFixed(6), p.acc, p.geohash, `"${this.deviceId.replace(/"/g, '""')}"`].join(","));
+          }
+          return rows.join("\n");
         }
       }
 
       class PwaView {
         constructor() {
-          this.map = L.map("map", { zoomControl: true }).setView([18.5788, 73.8887], 13);
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 19,
-            attribution: "&copy; OpenStreetMap"
-          }).addTo(this.map);
+          this.map = null;
           this.marker = null;
           this.circle = null;
+          this.polyline = null;
+          if (typeof L !== "undefined") {
+            try {
+              this.map = L.map("map", { zoomControl: true }).setView([18.5788, 73.8887], 13);
+              L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap"
+              }).addTo(this.map);
+              this.polyline = L.polyline([], { color: "#0284c7", weight: 3 }).addTo(this.map);
+            } catch (_) {
+              this.map = null;
+            }
+          }
         }
         renderFix(model) {
           document.getElementById("latVal").textContent = model.lat.toFixed(6);
           document.getElementById("lngVal").textContent = model.lng.toFixed(6);
           document.getElementById("accVal").textContent = model.accuracy + " m";
           document.getElementById("timeVal").textContent = model.timestamp;
+          document.getElementById("geohashVal").textContent = model.geohash;
+          document.getElementById("distVal").textContent = model.totalMeters >= 1000
+            ? (model.totalMeters / 1000).toFixed(2) + " km"
+            : Math.round(model.totalMeters) + " m";
+          if (!this.map) return;
           const pos = [model.lat, model.lng];
           if (!this.marker) {
             this.marker = L.marker(pos).addTo(this.map);
@@ -267,6 +330,9 @@
             this.marker.setLatLng(pos);
             this.circle.setLatLng(pos).setRadius(model.accuracy);
             this.map.panTo(pos);
+          }
+          if (this.polyline) {
+            this.polyline.setLatLngs(model.track.map(p => [p.lat, p.lng]));
           }
         }
         setGpsState(active, text) {
@@ -302,6 +368,8 @@
 
           document.getElementById("btnToggleGps").addEventListener("click", () => this.toggleGps());
           document.getElementById("btnShareWa").addEventListener("click", () => this.shareOnWhatsApp());
+          document.getElementById("btnCopyCoords").addEventListener("click", () => this.copyCoords());
+          document.getElementById("btnExportCsv").addEventListener("click", () => this.exportCsv());
 
           if ("serviceWorker" in navigator) {
             navigator.serviceWorker.register("./sw.js").catch(() => {});
@@ -338,8 +406,34 @@
             return;
           }
           const mapsUrl = `https://maps.google.com/?q=${this.model.lat},${this.model.lng}`;
-          const msg = `🦋 jButterFly Check-In (${this.model.deviceId})\n📍 ${this.model.lat.toFixed(6)}, ${this.model.lng.toFixed(6)} (±${this.model.accuracy}m)\n🗺️ ${mapsUrl}`;
+          const msg = `🦋 jButterFly v1.0.0 (b44) Check-In (${this.model.deviceId})\n📍 ${this.model.lat.toFixed(6)}, ${this.model.lng.toFixed(6)} (±${this.model.accuracy}m · ${this.model.geohash})\n🗺️ ${mapsUrl}`;
           window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(msg), "_blank");
+        }
+        copyCoords() {
+          if (this.model.lat === null) {
+            document.getElementById("syncNote").textContent = "Tap 'Start Live GPS' first to copy coordinates.";
+            return;
+          }
+          const txt = `${this.model.lat.toFixed(6)}, ${this.model.lng.toFixed(6)} (${this.model.geohash})`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => {
+              document.getElementById("syncNote").textContent = "Copied: " + txt;
+            }).catch(() => {});
+          }
+        }
+        exportCsv() {
+          if (!this.model.track.length) {
+            document.getElementById("syncNote").textContent = "No GPS track points yet — tap 'Start Live GPS' first.";
+            return;
+          }
+          const blob = new Blob([this.model.toCsv()], { type: "text/csv" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `jbutterfly-track-${this.model.deviceId}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+          document.getElementById("syncNote").textContent = `Exported ${this.model.track.length} track points to CSV.`;
         }
       }
 

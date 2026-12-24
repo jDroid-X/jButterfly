@@ -1,7 +1,8 @@
 {
-  "name": "jButterFly — MultiOS Companion",
+  "name": "jButterFly — jDroid-X MultiOS Companion",
   "short_name": "jButterFly",
-  "description": "Real-time Circle & Butterfly Rendezvous Tracker (iOS & Cross-Platform PWA)",
+  "version": "1.0.0",
+  "description": "Real-time Circle & Butterfly Rendezvous Tracker v1.0.0 (Build 44) — iOS & Cross-Platform PWA",
   "start_url": "./pwa.html",
   "scope": "./",
   "display": "standalone",
