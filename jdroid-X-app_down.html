@@ -148,7 +148,10 @@
         }
       }
 
+      let downloadInProgress = false;
+
       openBtn.addEventListener("click", function () {
+        if (downloadInProgress) return;
         optAndroid.checked = !isIOS;
         optIos.checked = isIOS;
         syncDialogState();
@@ -159,9 +162,14 @@
       optIos.addEventListener("change", syncDialogState);
       cancelBtn.addEventListener("click", function () { dialog.close(); });
       startBtn.addEventListener("click", function () {
+        if (downloadInProgress) return;
         if (optIos.checked) {
           window.location.href = IOS_TESTFLIGHT_URL || IOS_PWA_URL;
         } else {
+          downloadInProgress = true;
+          openBtn.classList.add("disabled");
+          openBtn.textContent = "Download in Progress...";
+          note.textContent = "Download started. Only one download is allowed at a time — please wait for it to finish and tap the APK in Notifications/Downloads.";
           window.location.href = ANDROID_APK_URL;
         }
         dialog.close();
