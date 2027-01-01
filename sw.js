@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jbutterfly-pwa-v1.0.0-b97';
+const CACHE_NAME = 'jbutterfly-pwa-v1.0.0-b98';
 const SHELL_ASSETS = [
   './pwa.html',
   './jdroid-X-app_down.html',
